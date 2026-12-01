@@ -18,6 +18,7 @@ if(ENABLE_GTEST)
     GIT_SHALLOW TRUE
     INSTALL_DIR "${GR_DEPS_INSTALL_PREFIX}"
     CMAKE_GENERATOR "${CMAKE_GENERATOR}"
+    LIST_SEPARATOR |
     CMAKE_ARGS ${GR_DEPS_INSTALL_ARGS} ${GR_DEPS_MSVC_RUNTIME_ARGS}
                -DINSTALL_GTEST=ON
                -Dgtest_force_shared_crt=${gr_deps_gtest_shared_crt}

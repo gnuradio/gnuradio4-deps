@@ -4,6 +4,9 @@ project(GR_DEPS LANGUAGES NONE)
 
 include(ExternalProject)
 
+option(GR_DEPS_PREFER_SYSTEM_PACKAGES
+       "Use suitable installed packages before building pinned dependencies" OFF)
+
 # This ExternalProject option was introduced in CMake 3.24. Older versions
 # already preserve archive timestamps by default.
 set(GR_DEPS_DOWNLOAD_TIMESTAMP_ARGS "")
@@ -181,8 +184,11 @@ set(GR_DEPS_EXTRA_CMAKE_ARGS
 
 # All CMake dependencies will need to define these common arguments to establish a unified
 # dependency layout
+set(GR_DEPS_PREFIX_PATH "${GR_DEPS_INSTALL_PREFIX}" ${CMAKE_PREFIX_PATH})
+list(REMOVE_DUPLICATES GR_DEPS_PREFIX_PATH)
+list(JOIN GR_DEPS_PREFIX_PATH "|" gr_deps_prefix_path_arg)
 set(GR_DEPS_INSTALL_ARGS -DCMAKE_INSTALL_PREFIX=<INSTALL_DIR>
-                         -DCMAKE_PREFIX_PATH=${GR_DEPS_INSTALL_PREFIX}
+                         "-DCMAKE_PREFIX_PATH:STRING=${gr_deps_prefix_path_arg}"
                          -DCMAKE_BUILD_TYPE=${GR_DEPS_BUILD_TYPE}
                          ${GR_DEPS_EXTRA_CMAKE_ARGS}
                         )

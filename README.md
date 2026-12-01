@@ -166,7 +166,7 @@ new key.
 
 ## What is built, and what is only located
 
-Built from source and pinned:
+Built from source and pinned by default:
 
 | Target | Source | Pin | Used by |
 | --- | --- | --- | --- |
@@ -261,12 +261,36 @@ Build-wide:
 | Option | Default | Effect |
 | --- | --- | --- |
 | `GR_DEPS_INSTALL_PREFIX` | `${CMAKE_INSTALL_PREFIX}` | where every dependency installs |
+| `GR_DEPS_PREFER_SYSTEM_PACKAGES` | `OFF` | reuse suitable installed packages; build pinned sources when discovery fails |
 | `GR_DEPS_BUILD_TYPE` | `${CMAKE_BUILD_TYPE}`, else `Release` | build type for every dependency |
 | `GR_DEPS_EXTRA_CMAKE_ARGS` | empty | a list of arguments passed to every CMake dependency build, e.g. a toolchain file |
 
 `GR_DEPS_EXTRA_CMAKE_ARGS` exists because the superbuild enables no languages, so nothing in its own
 cache reaches the builds it spawns. An embedding superbuild passes the list with a
 `LIST_SEPARATOR`. Perl, NASM and OpenSSL are not CMake builds and ignore it.
+
+For local builds, opt into installed packages with:
+
+```sh
+cmake -S . -B build -DGR_DEPS_PREFER_SYSTEM_PACKAGES=ON \
+  -DCMAKE_INSTALL_PREFIX=/path/to/prefix -DCMAKE_PREFIX_PATH=/path/to/system/packages
+cmake --build build
+```
+
+Only enabled dependencies are considered. Discovery checks the package versions
+and targets used by GR consumers, including pkg-config for an autotools ZeroMQ
+installation and plain headers/libraries for libsoundio. Missing, outdated, or
+broken packages fall back to the pinned source build. The preference does not
+change the cached `ENABLE_*` selections, so changing groups or turning the
+preference off works in an existing build tree. Configuration reports whether
+each dependency uses an installed package or a pinned source; detailed discovery
+logs are in `<build>/system-packages/<dependency>/configure.log`.
+
+Installed packages stay in their existing locations; they are not copied into
+`GR_DEPS_INSTALL_PREFIX`. Consumers must use the same `CMAKE_PREFIX_PATH` and
+toolchain. Dependency builds receive both the shared install prefix and the
+additional prefixes, allowing source-built dependencies to find installed ones.
+The default remains `OFF` for CI and caches that need the pinned source builds.
 
 Build tools (only consulted when OpenSSL is enabled):
 
@@ -282,14 +306,14 @@ Build tools (only consulted when OpenSSL is enabled):
 
 ## The install prefix
 
-Every subproject is configured with both
+Every CMake source build is configured with both
 
 - `-DCMAKE_INSTALL_PREFIX=${GR_DEPS_INSTALL_PREFIX}`, so everything lands in one tree, and
-- `-DCMAKE_PREFIX_PATH=${GR_DEPS_INSTALL_PREFIX}`, so a dependency that needs an earlier one finds
-  the copy this superbuild just installed rather than a system copy (cppzmq finds libzmq this way).
+- `CMAKE_PREFIX_PATH` containing `${GR_DEPS_INSTALL_PREFIX}` first, followed by the caller's
+  prefixes, so a dependency can find both earlier source builds and installed packages.
 
-After a build the prefix looks like a normal install root, and the CMake packages the GR projects
-look for are in it:
+Source-built packages populate the prefix as a normal install root. Reused packages remain at
+their original locations. With the default source-build policy the layout includes:
 
 ```
 <prefix>/include/boost/ut.hpp
@@ -307,8 +331,9 @@ look for are in it:
 ## MSVC runtime
 
 Mixing C runtimes across a program is a real failure, not a warning: memory allocated by one CRT
-and freed by another, two sets of CRT globals, two `errno`. Every subproject is therefore forced
-onto one runtime rather than left to its own default.
+and freed by another, two sets of CRT globals, two `errno`. Every source-built subproject is
+therefore forced onto one runtime rather than left to its own default. Reused packages must
+already match the consumer's toolchain and runtime.
 
 | Option | Default | Effect |
 | --- | --- | --- |
